@@ -15,7 +15,14 @@ endif()
 set(env_vars ${EXTRA_ENV_VARS})
 
 if(CROSSCOMPILING)
-  list(APPEND env_vars "PKG_CONFIG_LIBDIR=${DEPENDS_PATH}/lib/pkgconfig")
+  if(CMAKE_SYSROOT)
+    list(APPEND env_vars
+         "PKG_CONFIG_LIBDIR=${DEPENDS_PATH}/lib/pkgconfig:${CMAKE_SYSROOT}/usr/lib/${CMAKE_LIBRARY_ARCHITECTURE}/pkgconfig:${CMAKE_SYSROOT}/usr/lib/pkgconfig:${CMAKE_SYSROOT}/usr/share/pkgconfig"
+         "PKG_CONFIG_SYSROOT_DIR=${CMAKE_SYSROOT}")
+    list(APPEND ffmpeg_conf --sysroot=${CMAKE_SYSROOT})
+  else()
+    list(APPEND env_vars "PKG_CONFIG_LIBDIR=${DEPENDS_PATH}/lib/pkgconfig")
+  endif()
   list(APPEND ffmpeg_conf --pkg-config=${PKG_CONFIG_EXECUTABLE}
                           --pkg-config-flags=--static
                           --enable-cross-compile

@@ -4,6 +4,10 @@ include(${CORE_SOURCE_DIR}/cmake/scripts/common/CheckTargetPlatform.cmake)
 function(add_addon_depends addon searchpath)
   # input: string addon string searchpath
 
+  if(NOT CPU AND CMAKE_SYSTEM_PROCESSOR)
+    set(CPU "${CMAKE_SYSTEM_PROCESSOR}")
+  endif()
+
   set(OUTPUT_DIR ${ADDON_DEPENDS_PATH})
   # look for platform-specific dependencies
   file(GLOB_RECURSE cmake_input_files ${searchpath}/${CORE_SYSTEM_NAME}/*.txt)
@@ -88,6 +92,9 @@ function(add_addon_depends addon searchpath)
                        -DENABLE_STATIC=1
                        -DBUILD_SHARED_LIBS=0
                        ${ADDON_CCACHE_ARGS})
+        if(CPU)
+          list(APPEND BUILD_ARGS "-DCPU=${CPU}")
+        endif()
         # windows args
         if (CMAKE_SYSTEM_NAME STREQUAL WindowsStore OR CMAKE_SYSTEM_NAME STREQUAL Windows)
           list(APPEND BUILD_ARGS -DCMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME})
@@ -107,6 +114,11 @@ function(add_addon_depends addon searchpath)
           else()
             set(TMP_EXE_LINKER_FLAGS "-L${OUTPUT_DIR}/lib ${CMAKE_EXE_LINKER_FLAGS}")
           endif()
+          if(CMAKE_SYSROOT AND CMAKE_TOOLCHAIN_FILE)
+            string(APPEND TMP_C_FLAGS " --sysroot=${CMAKE_SYSROOT}")
+            string(APPEND TMP_CXX_FLAGS " --sysroot=${CMAKE_SYSROOT}")
+            string(APPEND TMP_EXE_LINKER_FLAGS " --sysroot=${CMAKE_SYSROOT}")
+          endif()
           if(MSVC AND CMAKE_SYSTEM_NAME STREQUAL WindowsStore)
             string(APPEND TMP_C_FLAGS " /wd4146 /wd4996")
           endif()
@@ -117,6 +129,9 @@ function(add_addon_depends addon searchpath)
 
         if(CMAKE_TOOLCHAIN_FILE)
           list(APPEND BUILD_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
+          if(HOST)
+            list(APPEND BUILD_ARGS "-DHOST=${HOST}")
+          endif()
           message("toolchain specified")
           message(${BUILD_ARGS})
         endif()

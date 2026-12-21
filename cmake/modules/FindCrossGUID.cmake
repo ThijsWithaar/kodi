@@ -43,7 +43,16 @@ if(NOT TARGET ${APP_NAME_LC}::${CMAKE_FIND_PACKAGE_NAME})
   # Additional pkg-config search name
   list(APPEND ${CMAKE_FIND_PACKAGE_NAME}_SEARCH_NAME_PC crossguid2)
 
-  SEARCH_EXISTING_PACKAGES()
+  if(CMAKE_CROSSCOMPILING AND DEPENDS_PATH)
+    find_package(crossguid CONFIG QUIET
+                 PATHS "${DEPENDS_PATH}/lib/cmake/crossguid"
+                 NO_DEFAULT_PATH
+                 NO_CMAKE_FIND_ROOT_PATH)
+  endif()
+
+  if(NOT TARGET crossguid)
+    SEARCH_EXISTING_PACKAGES()
+  endif()
 
   if(${${CMAKE_FIND_PACKAGE_NAME}_SEARCH_NAME}_VERSION VERSION_LESS ${${${CMAKE_FIND_PACKAGE_NAME}_MODULE}_VER} AND ENABLE_INTERNAL_CROSSGUID)
     message(STATUS "Building ${${CMAKE_FIND_PACKAGE_NAME}_MODULE_LC}: \(version \"${${${CMAKE_FIND_PACKAGE_NAME}_MODULE}_VER}\"\)")

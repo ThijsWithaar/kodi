@@ -49,6 +49,7 @@ if(NOT TARGET ${APP_NAME_LC}::${CMAKE_FIND_PACKAGE_NAME})
     cmake_language(EVAL CODE "
       buildmacro${CMAKE_FIND_PACKAGE_NAME}()
     ")
+    set(FLATBUFFERS_INCLUDE_DIR "${DEPENDS_PATH}/include")
   else()
     # Flatbuffers cmake targets are odd. We dont use static/shared builds, and only use header only
     # however they do not provide header only targets. Manually search for header to create our own

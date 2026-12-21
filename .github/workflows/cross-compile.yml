@@ -1,0 +1,68 @@
+name: Cross-compile ARM64 packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - raspbian-cross-compile
+
+permissions:
+  contents: read
+
+jobs:
+  cross-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build cached ARM64 sysroot image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          platforms: linux/arm64
+          tags: kodi-sysroot:arm64
+          load: true
+          cache-from: type=gha,scope=kodi-sysroot-trixie
+          cache-to: type=gha,scope=kodi-sysroot-trixie,mode=max
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y -qq --no-install-recommends \
+            dpkg-dev \
+            fakeroot \
+            autopoint \
+            gperf \
+            libgif-dev \
+            libjpeg-dev \
+            liblzo2-dev \
+            libpcre2-dev \
+            libpng-dev
+
+      - name: Build sysroot and host tools
+        run: bash ./make_sysroot.sh
+
+      - name: Configure cross-compile
+        run: cmake --preset cross-compile
+
+      - name: Build and package
+        run: cmake --build --preset cross-compile --parallel 4
+
+      - name: Upload Debian packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: kodi-raspbian64-trixie-debs
+          path: build.cross/packages/*.deb
+          if-no-files-found: error
+          compression-level: 0

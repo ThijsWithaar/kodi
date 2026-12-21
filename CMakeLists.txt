@@ -3,17 +3,19 @@ if(WIN32)
   cmake_minimum_required(VERSION 3.30.6)
 endif()
 
+project(kodi LANGUAGES NONE)
+
 include(${CMAKE_SOURCE_DIR}/cmake/debian.cmake)
-if(DEFINED CMAKE_TOOLCHAIN_FILE)
-	message(INFO "Installing host packages for cross-compilation")
-	debian_add_package(gcc-aarch64-linux-gnu g++-aarch64-linux-gnu default-jre-headless waylandpp-dev)
+if(CMAKE_CROSSCOMPILING)
+	message(STATUS "Installing host packages for cross-compilation")
+	debian_add_package(build-essential gcc-aarch64-linux-gnu g++-aarch64-linux-gnu default-jre-headless symlinks meson autopoint gperf python3-dev libpython3-dev waylandpp-dev liblzo2-dev libpng-dev libgif-dev libjpeg-dev libpcre2-dev)
+	include(cmake/make_sysroot.cmake)
 else()
-	message(INFO "Installing development build dependencies")
+	message(STATUS "Installing development build dependencies")
 	debian_add_package(gawk binutils-gold wayland-protocols bluez meson gperf nasm swig unzip zip git build-essential fakeroot lsb-release dpkg-dev libgbm-dev libinput-dev libxkbcommon-dev libdisplay-info-dev libgles2-mesa-dev libegl1-mesa-dev libdrm-dev libass-dev libcurl4-openssl-dev python3-dev libpython3-dev python3-pil libexiv2-dev libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev libswresample-dev libswscale-dev libpostproc-dev libcdio-dev libcrossguid-dev libcurl4-openssl-dev libfstrcmp-dev libfreetype-dev libfribidi-dev libharfbuzz-dev libjpeg-dev liblzo2-dev libpcre2-dev libsqlite3-dev libssl-dev libtag1-dev libtinyxml-dev libtinyxml2-dev libudev-dev uuid-dev libxml2-dev libxslt1-dev rapidjson-dev uuid-dev zlib1g-dev default-jre  libflatbuffers-dev flatbuffers-compiler libfmt-dev  nlohmann-json3-dev libspdlog-dev libwayland-dev waylandpp-dev libcec-dev libp8-platform-dev libsmbclient-dev libpipewire-0.3-dev libdbus-1-dev libbluetooth-dev libmicrohttpd-dev libarchive-dev libde265-dev libheif-dev libbz2-dev libcdio++-dev libdvdnav-dev libgif-dev libdav1d-dev)
 endif()
 
-
-project(kodi LANGUAGES CXX C ASM)
+enable_language(CXX C ASM)
 
 if(POLICY CMP0069)
   set(CMAKE_POLICY_DEFAULT_CMP0069 NEW)
