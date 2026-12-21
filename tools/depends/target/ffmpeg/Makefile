@@ -1,10 +1,20 @@
 -include ../../Makefile.include
+FFMPEG_TARGET_OS := $(if $(OS),$(OS),$(shell uname -s | tr A-Z a-z))
+ifeq ($(FFMPEG_TARGET_OS),linux)
+include FFMPEG-RPI-VERSION
+else
 include FFMPEG-VERSION
-DEPS = FFMPEG-VERSION Makefile ../../download-files.include \
-                      CMakeLists.txt \
+endif
+DEPS = Makefile ../../download-files.include CMakeLists.txt
+ifeq ($(FFMPEG_TARGET_OS),linux)
+DEPS += FFMPEG-RPI-VERSION
+else
+DEPS += FFMPEG-VERSION \
                       001-ffmpeg-all-libpostproc-plugin.patch \
                       002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch \
-                      008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch
+                      008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch \
+                      010-ffmpeg-v4l2_req.patch
+endif
 
 BUILD_TYPE = Release
 ifeq ($(DEBUG_BUILD),yes)
@@ -17,6 +27,10 @@ CMAKE_ARGS=-DCMAKE_BUILD_TYPE=$(BUILD_TYPE) \
            -DCMAKE_INSTALL_PREFIX=$(PREFIX) \
            -DENABLE_DAV1D=ON \
            -DEXTRA_FLAGS="$(FFMPEG_CONFIGURE_OPTIONS)"
+
+ifeq ($(FFMPEG_TARGET_OS),linux)
+  CMAKE_ARGS+= -DCORE_SYSTEM_NAME=linux
+endif
 
 ifeq ($(USE_CCACHE), yes)
   CMAKE_ARGS+= -DENABLE_CCACHE=$(USE_CCACHE) \
@@ -46,7 +60,9 @@ all: .installed-$(PLATFORM)
 	rm -rf $(PLATFORM); mkdir -p $(PLATFORM)/build
 	cd $(PLATFORM); $(ARCHIVE_TOOL) $(ARCHIVE_TOOL_FLAGS) $(TARBALLS_LOCATION)/$(ARCHIVE)
 	cd $(PLATFORM); cp ../CMakeLists.txt ./
-	cd $(PLATFORM); cp ../001-ffmpeg-all-libpostproc-plugin.patch ../002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch ../008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch ./
+ifneq ($(FFMPEG_TARGET_OS),linux)
+	cd $(PLATFORM); cp ../001-ffmpeg-all-libpostproc-plugin.patch ../002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch ../008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch ../010-ffmpeg-v4l2_req.patch ./
+endif
 	cd $(PLATFORM)/build; $(CMAKE) $(CMAKE_ARGS) ..
 	touch $@
 

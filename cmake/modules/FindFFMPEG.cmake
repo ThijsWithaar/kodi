@@ -35,7 +35,7 @@ macro(buildFFMPEG)
 
   find_package(Dav1d ${LIB_DAV1D_VER} ${DAV1D_REQUIRED} ${SEARCH_QUIET})
   if(NOT TARGET LIBRARY::Dav1d)
-    message(STATUS "dav1d not found, internal ffmpeg build will be missing AV1 support!")
+    message(FATAL_ERROR "dav1d not found, internal ffmpeg build will be missing AV1 support!")
   else()
     set(FFMPEG_OPTIONS -DENABLE_DAV1D=ON)
   endif()
@@ -47,14 +47,22 @@ macro(buildFFMPEG)
 
   find_package(Opus ${LIB_LIBOPUS_VER} ${SEARCH_QUIET})
   if(NOT TARGET LIBRARY::Opus)
-    message(STATUS "opus not found, internal ffmpeg build will be missing multichannel Opus encoding!")
+    message(FATAL_ERROR "opus not found, internal ffmpeg build will be missing multichannel Opus encoding!")
   else()
     list(APPEND FFMPEG_OPTIONS -DENABLE_LIBOPUS=ON)
   endif()
 
   set(${CMAKE_FIND_PACKAGE_NAME}_MODULE_LC ffmpeg)
 
+  if(CORE_SYSTEM_NAME STREQUAL linux)
+    set(ffmpeg_DISABLE_VERSION TRUE)
+  endif()
   SETUP_BUILD_VARS()
+  if(CORE_SYSTEM_NAME STREQUAL linux)
+    unset(ffmpeg_DISABLE_VERSION)
+    set(ffmpeg_MODULE_VERSION FFMPEG-RPI)
+    get_versionfile_data()
+  endif()
 
   message(STATUS "Building ${${CMAKE_FIND_PACKAGE_NAME}_MODULE_LC}: \(version \"${${${CMAKE_FIND_PACKAGE_NAME}_MODULE}_VER}\"\)")
 
@@ -209,20 +217,25 @@ macro(buildFFMPEG)
                    -DPKG_CONFIG_PATH=${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/lib/pkgconfig:${DEPENDS_PATH}/lib/pkgconfig)
     set(PATCH_COMMAND ${CMAKE_COMMAND} -E copy
                       ${CMAKE_SOURCE_DIR}/tools/depends/target/ffmpeg/CMakeLists.txt
-                      <SOURCE_DIR>
-                      COMMAND ${CMAKE_COMMAND} -E copy
-                      ${CMAKE_SOURCE_DIR}/tools/depends/target/ffmpeg/002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch
-                      <SOURCE_DIR>
-                      COMMAND ${CMAKE_COMMAND} -E copy
-                      ${CMAKE_SOURCE_DIR}/tools/depends/target/ffmpeg/008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch
-                      <SOURCE_DIR>
-    )
+                      <SOURCE_DIR>)
+
+    if(NOT CORE_SYSTEM_NAME STREQUAL linux)
+      foreach(_ffmpeg_patch IN ITEMS
+          002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch
+          008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch
+          010-ffmpeg-v4l2_req.patch)
+        list(APPEND PATCH_COMMAND COMMAND ${CMAKE_COMMAND} -E copy
+                                  ${CMAKE_SOURCE_DIR}/tools/depends/target/ffmpeg/${_ffmpeg_patch}
+                                  <SOURCE_DIR>)
+      endforeach()
+      if(NOT DISABLE_FFMPEG_SOURCE_PLUGINS)
+        list(APPEND PATCH_COMMAND COMMAND ${CMAKE_COMMAND} -E copy
+                                  ${CMAKE_SOURCE_DIR}/tools/depends/target/ffmpeg/001-ffmpeg-all-libpostproc-plugin.patch
+                                  <SOURCE_DIR>)
+      endif()
+    endif()
 
     if(NOT DISABLE_FFMPEG_SOURCE_PLUGINS)
-      list(APPEND PATCH_COMMAND COMMAND ${CMAKE_COMMAND} -E copy
-                                ${CMAKE_SOURCE_DIR}/tools/depends/target/ffmpeg/001-ffmpeg-all-libpostproc-plugin.patch
-                                <SOURCE_DIR>)
-
       set(postproc_pkg_config_search "postproc=`PKG_CONFIG_PATH=${DEPENDS_PATH}/lib/pkgconfig ${PKG_CONFIG_EXECUTABLE} --libs --static libpostproc`")
     endif()
 
@@ -304,9 +317,17 @@ if(WITH_FFMPEG)
   message(FATAL_ERROR "WITH_FFMPEG has been removed, use -DFFMPEG_PATH instead")
 endif()
 
-# We track multiple versions due to API changes. For dependsbuild or windows, we always
-# have latest version to properly track rebuiling.
-if(KODI_DEPENDSBUILD OR (WIN32 OR WINDOWS_STORE))
+# We track multiple versions due to API changes. Depends builds and Windows use exact versions.
+if(KODI_DEPENDSBUILD AND CORE_SYSTEM_NAME STREQUAL linux)
+  set(REQUIRED_FFMPEG_VERSION 7.1.6)
+  set(_avutil_ver "=59.39.100")
+  set(_avcodec_ver "=61.19.101")
+  set(_avformat_ver "=61.7.103")
+  set(_avfilter_ver "=10.5.100")
+  set(_swscale_ver "=8.3.100")
+  set(_swresample_ver "=5.3.100")
+  set(_postproc_ver "=58.3.100")
+elseif(KODI_DEPENDSBUILD OR (WIN32 OR WINDOWS_STORE))
   # required ffmpeg library versions - tools/depends/target/ffmpeg versions
   set(REQUIRED_FFMPEG_VERSION 9.1)
   set(_avutil_ver "=61.19.100")

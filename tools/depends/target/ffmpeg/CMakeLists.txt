@@ -176,12 +176,17 @@ if(CMAKE_GENERATOR STREQUAL Ninja)
   endif()
 endif()
 
-if(NOT DISABLE_FFMPEG_SOURCE_PLUGINS)
-  set(sourceplugin_patch PATCH_COMMAND /bin/sh -c "patch -p1 -i <SOURCE_DIR>/001-ffmpeg-all-libpostproc-plugin.patch && patch -p1 -i <SOURCE_DIR>/002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch")
-else()
-  set(sourceplugin_patch PATCH_COMMAND patch -p1 -i <SOURCE_DIR>/002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch)
+if(NOT CORE_SYSTEM_NAME STREQUAL linux)
+  if(NOT DISABLE_FFMPEG_SOURCE_PLUGINS)
+    set(sourceplugin_patch PATCH_COMMAND /bin/sh -c "patch -p1 -i <SOURCE_DIR>/001-ffmpeg-all-libpostproc-plugin.patch && patch -p1 -i <SOURCE_DIR>/002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch")
+  else()
+    set(sourceplugin_patch PATCH_COMMAND patch -p1 -i <SOURCE_DIR>/002-ffmpeg-libavutil-common-h-cpp11-constant-macros.patch)
+  endif()
+  list(APPEND sourceplugin_patch COMMAND patch -p1 -i <SOURCE_DIR>/008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch)
+  # The Video-4-Linux patch is taken from https://code.ffmpeg.org/Kwiboo/FFmpeg/commits/branch/v4l2request-v3
+  # git diff e31778ac9ca14d76061f2bc23517a3e0824094e3 4396a430b5652471994a9c4a27db04b258e1996e > 010-ffmpeg-v4l2_req.patch
+  list(APPEND sourceplugin_patch COMMAND patch -p1 -i <SOURCE_DIR>/010-ffmpeg-v4l2_req.patch)
 endif()
-list(APPEND sourceplugin_patch COMMAND patch -p1 -i <SOURCE_DIR>/008-ffmpeg-all-pgssubdec-use-caller-colorspace.patch)
 
 include(ExternalProject)
 externalproject_add(ffmpeg

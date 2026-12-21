@@ -1,0 +1,5 @@
+LIBNAME=ffmpeg
+VERSION=7.1.6
+ARCHIVE=$(LIBNAME)-rpi-$(VERSION)-5acff286bae43cb76e471973fb6ff444d728cb9c.tar.gz
+FULL_URL=https://codeload.github.com/RPi-Distro/ffmpeg/tar.gz/5acff286bae43cb76e471973fb6ff444d728cb9c
+SHA512=e20a3e69e5672dd2f1988f2b7da47252a8d76709c5d8f16bda462603585d80c47bde4b0dbcd3cc3a53bba1cef99c7fd0b0ca4cb539251772b4f4a5e4438957d1

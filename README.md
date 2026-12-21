@@ -21,7 +21,7 @@ The download is provided by nightly.link and is subject to GitHub's artifact ret
 
 - For cross-compilation [make_sysroot.sh](make_sysroot.sh) needs to be run manually. For the other builds 'Open Folder' in vscode, followed by 'build' at the bottom should do the trick.
 - Docker compilation needs and `/etc/binfmt.d/qemu-aarch64.conf` ending with `OCF`.
-- Builds a [patched ffmpeg](https://github.com/myxin-edz/Kodi22-RaspberryPi5-V4L2Request/blob/main/scripts/build-ffmpeg.sh)
+- Linux builds use [Raspberry Pi OS FFmpeg](https://github.com/RPi-Distro/ffmpeg/tree/pios/trixie) without Kodi patches.
 
 
 # Original README
