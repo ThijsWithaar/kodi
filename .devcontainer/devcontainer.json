@@ -1,0 +1,34 @@
+{
+	"name": "Raspbian Trixie (ARM64)",
+	"build": {
+		"dockerfile": "Dockerfile",
+		"context": "..",
+		"options": [
+			"--platform=linux/arm64"
+		]
+	},
+	"containerEnv": {
+		"OS_ID_VERSION": "raspbian64-trixie-docker",
+		"QEMU_CPU": "cortex-a72",
+		"CCACHE_DIR": "/ccache"
+	},
+	"mounts": [
+		"source=${localEnv:HOME}/.ccache,target=/ccache,type=bind,consistency=cached"
+	],
+	"postCreateCommand": "sudo chown -R $(whoami) /ccache",
+	"runArgs": [
+		"--platform=linux/arm64"
+	],
+	"remoteUser": "pi",
+	"customizations": {
+		"vscode": {
+			"settings": {
+				"terminal.integrated.defaultProfile.linux": "bash"
+			},
+			"extensions": [
+				"ms-vscode.cmake-tools",
+				"ms-vscode.cpptools-extension-pack"
+			]
+		}
+	}
+}

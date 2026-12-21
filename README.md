@@ -1,4 +1,33 @@
+# Kodi for Raspberry Pi
+
+[![Cross-compile ARM64 packages](https://github.com/ThijsWithaar/kodi/actions/workflows/cross-compile.yml/badge.svg?branch=raspbian-cross-compile)](https://github.com/ThijsWithaar/kodi/actions/workflows/cross-compile.yml?query=branch%3Araspbian-cross-compile)
+
+[Download the latest successful ARM64 Debian packages (.zip)](https://nightly.link/ThijsWithaar/kodi/workflows/cross-compile/raspbian-cross-compile/kodi-raspbian64-trixie-debs.zip)
+
+The download is provided by nightly.link and is subject to GitHub's artifact retention limits.
+
+## Changes compared to the official [xmbc](https://github.com/xbmc/xbmc)
+
+- Single CMake build to make .deb's for both kodi and it's plugins
+- [VsCode](https://code.visualstudio.com/) integration via [.devcontainer](.devcontainer) and [CMakePresets.json](CMakePresets.json)
+- Three ways of compiling:
+  1. Cross-compilation, using a [Dockerfile](.devcontainer/Dockerfile) for the system-root, which is automatically built via [make_sysroot.cmake](./cmake/make_sysroot.cmake). This is complex to setup, but fast.
+  2. Build in a VsCode container, using am Aarch64 DockerFile on x86, using qemu. That's easier to setup, but also slow.
+  3. Build on host VsCode, via remote SSH connection to the Raspberry Pi. This will install a lot of build-only dependencies on the Raspberry Pi, is slow, and might run out of memory.
+- Video4Linux2 [integration](https://code.ffmpeg.org/Kwiboo/FFmpeg/commits/branch/v4l2request-v3)
+
+
+## Notes
+
+- For cross-compilation [make_sysroot.sh](make_sysroot.sh) needs to be run manually. For the other builds 'Open Folder' in vscode, followed by 'build' at the bottom should do the trick.
+- Docker compilation needs and `/etc/binfmt.d/qemu-aarch64.conf` ending with `OCF`.
+- Builds a [patched ffmpeg](https://github.com/myxin-edz/Kodi22-RaspberryPi5-V4L2Request/blob/main/scripts/build-ffmpeg.sh)
+
+
+# Original README
+
 ![Kodi Logo](docs/resources/banner.png)
+
 
 <p align="center">
   <strong>

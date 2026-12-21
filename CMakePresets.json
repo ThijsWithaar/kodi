@@ -1,0 +1,75 @@
+{
+	"version": 3,
+	"cmakeMinimumRequired": {
+		"major": 3,
+		"minor": 21,
+		"patch": 0
+	},
+	"configurePresets": [
+		{
+			"name": "default",
+			"generator": "Ninja",
+			"binaryDir": "${sourceDir}/build$env{OS_ID_VERSION}",
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Release",
+				"CMAKE_INSTALL_PREFIX": "/usr",
+				"CORE_PLATFORM_NAME": "wayland",
+				"APP_RENDER_SYSTEM": "gles",
+				"CPACK_GENERATOR": "DEB",
+				"CPACK_DEB_COMPONENT_INSTALL": "ON",
+				"CPACK_DEBIAN_PACKAGE_EPOCH": "46",
+				"CPACK_DEBIAN_PACKAGE_RELEASE": "1twi",
+				"ENABLE_INTERNAL_SWIG": "ON",
+				"ENABLE_INTERNAL_CROSSGUID": "ON",
+				"ENABLE_INTERNAL_FFMPEG": "ON",
+				"ENABLE_TESTING": "OFF",
+				"ENABLE_CEC": "ON",
+				"ENABLE_SMBCLIENT": "ON",
+				"ENABLE_PIPEWIRE": "ON",
+				"ENABLE_DBUS": "ON",
+				"ENABLE_BLUETOOTH": "ON",
+				"ENABLE_EVENTCLIENTS": "ON",
+				"ADDONS_TO_BUILD": "inputstream.adaptive inputstream.ffmpegdirect vfs.libarchive audiodecoder.sacd imagedecoder.heif peripheral.joystick"
+			}
+		},
+		{
+			"name": "cross-compile",
+			"inherits": "default",
+			"binaryDir": "${sourceDir}/build.cross",
+			"cacheVariables": {
+				"CMAKE_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchain.cmake",
+				"ENABLE_INTERNAL_FLATBUFFERS": "ON",
+				"SWIG_EXECUTABLE": {
+					"type": "FILEPATH",
+					"value": "${sourceDir}/build.host/bin/swig"
+				},
+				"WAYLANDPP_SCANNER": {
+					"type": "FILEPATH",
+					"value": "/usr/bin/wayland-scanner++"
+				},
+				"WITH_TEXTUREPACKER": "${sourceDir}/build.host/bin/TexturePacker",
+				"WITH_JSONSCHEMABUILDER": "${sourceDir}/build.host/bin/JsonSchemaBuilder"
+			}
+		}
+	],
+	"buildPresets": [
+		{
+			"name": "default",
+			"configurePreset": "default",
+			"targets": [
+				"all",
+				"binary-addons-deb",
+				"package"
+			]
+		},
+		{
+			"name": "cross-compile",
+			"configurePreset": "cross-compile",
+			"targets": [
+				"all",
+				"binary-addons-deb",
+				"package"
+			]
+		}
+	]
+}
