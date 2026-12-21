@@ -1,0 +1,61 @@
+set(_sysroot "@CMAKE_SYSROOT@")
+file(GLOB _shlibs_files "${_sysroot}/var/lib/dpkg/info/*.shlibs")
+if(NOT _shlibs_files)
+  message(FATAL_ERROR "No Debian shlibs metadata found in sysroot: ${_sysroot}")
+endif()
+
+if(NOT CPACK_COMPONENTS_ALL)
+  message(FATAL_ERROR "No CPack components are defined for sysroot shlibs metadata")
+endif()
+
+set(_shlibs_local "${CPACK_TEMPORARY_DIRECTORY}/shlibs.local")
+file(WRITE "${_shlibs_local}" "")
+foreach(_shlibs_file IN LISTS _shlibs_files)
+  file(STRINGS "${_shlibs_file}" _entries)
+  foreach(_entry IN LISTS _entries)
+    if(NOT _entry MATCHES "^udeb:")
+      file(APPEND "${_shlibs_local}" "${_entry}\n")
+    endif()
+  endforeach()
+endforeach()
+
+foreach(_component IN LISTS CPACK_COMPONENTS_ALL)
+  string(TOUPPER "${_component}" _component_upper)
+  set(_shlibdeps_var "CPACK_DEBIAN_${_component_upper}_PACKAGE_SHLIBDEPS")
+  if(NOT "${${_shlibdeps_var}}")
+    continue()
+  endif()
+
+  if(NOT _file_executable)
+    find_program(_file_executable file)
+    if(NOT _file_executable)
+      message(FATAL_ERROR "The file utility is required to inspect ${_component} package contents")
+    endif()
+  endif()
+
+  file(GLOB_RECURSE _component_files LIST_DIRECTORIES false
+       "${CPACK_TEMPORARY_DIRECTORY}/${_component}/*")
+  set(_contains_dynamic_elf FALSE)
+  foreach(_component_file IN LISTS _component_files)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env LC_ALL=C "${_file_executable}" "${_component_file}"
+                    OUTPUT_VARIABLE _file_description
+                    RESULT_VARIABLE _file_result
+                    OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT _file_result EQUAL 0)
+      message(FATAL_ERROR "Unable to inspect package file ${_component_file}")
+    endif()
+    if(_file_description MATCHES "ELF.*dynamically linked")
+      set(_contains_dynamic_elf TRUE)
+      break()
+    endif()
+  endforeach()
+
+  if(NOT _contains_dynamic_elf)
+    continue()
+  endif()
+
+  set(_component_shlibs "${CPACK_TEMPORARY_DIRECTORY}/${_component}/debian/shlibs.local")
+  file(MAKE_DIRECTORY "${CPACK_TEMPORARY_DIRECTORY}/${_component}/debian")
+  configure_file("${_shlibs_local}" "${_component_shlibs}" COPYONLY)
+endforeach()
+file(REMOVE "${_shlibs_local}")

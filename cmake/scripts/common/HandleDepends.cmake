@@ -77,7 +77,8 @@ function(add_addon_depends addon searchpath)
           list(APPEND extraflags ${archextraflags})
         endif()
 
-        set(BUILD_ARGS -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}
+        string(REPLACE ";" "$<SEMICOLON>" _prefix_path "${CMAKE_PREFIX_PATH}")
+        set(BUILD_ARGS "-DCMAKE_PREFIX_PATH=${_prefix_path}"
                        -DOUTPUT_DIR=${OUTPUT_DIR}
                        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
                        -DCMAKE_USER_MAKE_RULES_OVERRIDE=${CMAKE_USER_MAKE_RULES_OVERRIDE}
@@ -98,8 +99,9 @@ function(add_addon_depends addon searchpath)
         # if there are no make rules override files available take care of manually passing on ARCH_DEFINES
         if(NOT CMAKE_USER_MAKE_RULES_OVERRIDE AND NOT CMAKE_USER_MAKE_RULES_OVERRIDE_CXX)
           # make sure we create strings, not lists
-          set(TMP_C_FLAGS "${CMAKE_C_FLAGS} ${ARCH_DEFINES}")
-          set(TMP_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${ARCH_DEFINES}")
+          string(REPLACE ";" " " _arch_defines "${ARCH_DEFINES}")
+          set(TMP_C_FLAGS "${CMAKE_C_FLAGS} ${_arch_defines}")
+          set(TMP_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${_arch_defines}")
           if(MSVC)
             set(TMP_EXE_LINKER_FLAGS "/LIBPATH:${OUTPUT_DIR}/lib ${CMAKE_EXE_LINKER_FLAGS}")
           else()

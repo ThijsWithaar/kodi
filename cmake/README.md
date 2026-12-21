@@ -62,6 +62,20 @@ Code coverage (with Gcov, LCOV and Gcovr) can be built on Linux:
 * `make coverage_xml` generates an XML code coverage report.
 
 ## Building binary addons
+To expose selected add-on targets in the Kodi build, set `ADDONS_TO_BUILD` at
+configuration time, for example:
+
+```
+cmake -S . -B build -DADDONS_TO_BUILD="visualization.spectrum pvr.demo"
+cmake --build build --target pvr.demo
+cmake --build build --target binary-addons-deb
+```
+
+Add-on sources are resolved during configuration. The selected targets are
+not part of the default build; `binary-addons-deb` builds Kodi and the selected
+add-ons, then writes Debian packages to `build/packages`. Leaving
+`ADDONS_TO_BUILD` empty does not configure add-ons.
+
 Kodi's CMake build system integrates with the add-on build system if the GNU Makefile generator is used. This offers an easy way to build add-ons for packagers or Kodi developers who don't work on add-ons.
 
 Build all add-ons:

@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.12)
 project(kodi-addons)
 
+if(NOT CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+  set(KODI_ADDONS_IN_TREE TRUE)
+  # Add-on platform flags include options not used by the Kodi build.
+  set(ARCH_DEFINES "")
+endif()
+
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR})
 
 option(ADDON_TARBALL_CACHING "Cache downloaded addon source tarballs?" ON)
@@ -38,7 +44,7 @@ endif()
 get_filename_component(CORE_SOURCE_DIR "${CORE_SOURCE_DIR}" ABSOLUTE)
 
 if(NOT BUILD_DIR)
-  set(BUILD_DIR "${CMAKE_BINARY_DIR}/build")
+  set(BUILD_DIR "${PROJECT_BINARY_DIR}/build")
 else()
   file(TO_CMAKE_PATH "${BUILD_DIR}" BUILD_DIR)
 endif()
@@ -51,7 +57,7 @@ else()
 endif()
 get_filename_component(ADDON_DEPENDS_PATH "${ADDON_DEPENDS_PATH}" ABSOLUTE)
 
-if(NOT PLATFORM_DIR)
+if(KODI_ADDONS_IN_TREE OR NOT PLATFORM_DIR)
   set(PLATFORM_DIR ${CORE_SOURCE_DIR}/cmake/platform/${CORE_SYSTEM_NAME})
   file(TO_CMAKE_PATH "${PLATFORM_DIR}" PLATFORM_DIR)
 endif()
@@ -70,7 +76,8 @@ if(AUTOCONF_FILES)
   set(CROSS_AUTOCONF "yes")
 endif()
 
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR NOT CMAKE_INSTALL_PREFIX)
+if(NOT KODI_ADDONS_IN_TREE AND
+   (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR NOT CMAKE_INSTALL_PREFIX))
   set(CMAKE_INSTALL_PREFIX "${PROJECT_SOURCE_DIR}/output/addons")
 endif()
 list(APPEND CMAKE_PREFIX_PATH ${CMAKE_INSTALL_PREFIX})
@@ -82,7 +89,12 @@ endif()
 
 include(${CORE_SOURCE_DIR}/cmake/scripts/common/CompilerSettings.cmake)
 
-set(BUILD_ARGS -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}
+set(_externalproject_list_separator "|")
+string(REPLACE ";" "${_externalproject_list_separator}" _externalproject_prefix_path
+       "${CMAKE_PREFIX_PATH}")
+
+set(BUILD_ARGS "-DCMAKE_PREFIX_PATH:STRING=${_externalproject_prefix_path}"
+               "-DKodi_DIR:PATH=${ADDON_DEPENDS_PATH}/lib/kodi"
                -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR>
                -DPACKAGE_CONFIG_PATH=${ADDON_DEPENDS_PATH}/lib/pkgconfig
                -DADDON_DEPENDS_PATH=${ADDON_DEPENDS_PATH}
@@ -150,12 +162,12 @@ get_filename_component(ADDONS_DEFINITION_DIR "${ADDONS_DEFINITION_DIR}" ABSOLUTE
 
 if(ADDON_SRC_PREFIX)
   if(NOT IS_ABSOLUTE ${ADDON_SRC_PREFIX})
-    get_filename_component(ADDON_SRC_PREFIX "${CMAKE_BINARY_DIR}/${ADDON_SRC_PREFIX}" ABSOLUTE)
+    get_filename_component(ADDON_SRC_PREFIX "${PROJECT_BINARY_DIR}/${ADDON_SRC_PREFIX}" ABSOLUTE)
   endif()
   message(STATUS "Overriding addon source directory prefix: ${ADDON_SRC_PREFIX}")
 endif()
 
-if(NOT APP_LIB_DIR)
+if(KODI_ADDONS_IN_TREE OR NOT APP_LIB_DIR)
   set(APP_LIB_DIR "${ADDON_DEPENDS_PATH}/lib/kodi")
 else()
   file(TO_CMAKE_PATH "${APP_LIB_DIR}" APP_LIB_DIR)
@@ -176,7 +188,10 @@ endif()
 include(${CORE_SOURCE_DIR}/cmake/scripts/common/CheckTargetPlatform.cmake)
 
 set(ADDON_INSTALL_DIR ${CMAKE_INSTALL_PREFIX})
-if(NOT WIN32)
+if(KODI_ADDONS_IN_TREE)
+  set(ADDON_INSTALL_DIR "${PROJECT_BINARY_DIR}/.install")
+  list(APPEND BUILD_ARGS -DOVERRIDE_PATHS=ON)
+elseif(NOT WIN32)
   # check install permissions
   check_install_permissions(${CMAKE_INSTALL_PREFIX} can_write)
   if(NOT ${can_write} AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -218,6 +233,11 @@ endif()
 
 ### add the depends subdirectory for any general dependencies
 message(STATUS "\n-- ---- Preparing general dependencies ----")
+if(CORE_SYSTEM_NAME STREQUAL "linux" AND
+   (HOST MATCHES "linux-gnu$" OR CMAKE_C_LIBRARY_ARCHITECTURE MATCHES "linux-gnu$"))
+  # glibc provides iconv; building libiconv shadows the sysroot's iconv.h.
+  list(APPEND ADDON_DEPENDS_PROVIDED iconv)
+endif()
 add_subdirectory(depends)
 
 # add a custom target "package-addons" which will package and install all addons
@@ -350,7 +370,9 @@ foreach(addon ${addons})
 
       if(${platform_found})
         # make sure the output directory is clean
-        file(REMOVE_RECURSE "${CMAKE_INSTALL_PREFIX}/${id}/")
+        if(NOT KODI_ADDONS_IN_TREE)
+          file(REMOVE_RECURSE "${CMAKE_INSTALL_PREFIX}/${id}/")
+        endif()
 
         # get the URL and revision of the addon
         list(LENGTH def deflength)
@@ -452,11 +474,22 @@ foreach(addon ${addons})
           # create a list of addons we are building
           list(APPEND ALL_ADDONS_BUILDING ${id})
 
+          set(_addon_cmake_args ${BUILD_ARGS})
+          if(id STREQUAL "inputstream.adaptive" AND CORE_SYSTEM_NAME STREQUAL "linux")
+            # FindBento4.cmake's pkg-config lookup omits the bento4 module.
+            set(_bento4_library
+                "${ADDON_DEPENDS_PATH}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}ap4${CMAKE_STATIC_LIBRARY_SUFFIX}")
+            list(APPEND _addon_cmake_args
+                 "-DBENTO4_INCLUDE_DIR:PATH=${ADDON_DEPENDS_PATH}/include"
+                 "-DBENTO4_LIBRARY:FILEPATH=${_bento4_library}")
+          endif()
+
           # setup the buildsystem for the addon
           externalproject_add(${id}
                               SOURCE_DIR ${SOURCE_DIR}
                               INSTALL_DIR ${ADDON_INSTALL_DIR}
-                              CMAKE_ARGS ${BUILD_ARGS})
+                              LIST_SEPARATOR "${_externalproject_list_separator}"
+                              CMAKE_ARGS ${_addon_cmake_args})
 
           # add a custom step to the external project between the configure and the build step which will always
           # be executed and therefore forces a re-build of all changed files
@@ -523,7 +556,7 @@ endif()
 
 if(NEED_SUDO)
   add_custom_target(sudo-install
-                    COMMAND ${CMAKE_COMMAND} -E echo "sudo rights needed to install to ${CMAKE_INSTALL_PREFIX}\n"
+                    COMMAND ${CMAKE_COMMAND} -E echo "sudo rights needed to install to ${CMAKE_INSTALL_PREFIX}"
                     COMMAND sudo ${CMAKE_COMMAND} -E copy_directory ${ADDON_INSTALL_DIR}/ ${CMAKE_INSTALL_PREFIX}/
                     COMMAND sudo -k)
 
@@ -540,7 +573,67 @@ if(NOT SUPPORTED_ADDON_FOUND)
                        Addon definitions are loaded from ADDONS_DEFINITION_DIR (${ADDONS_DEFINITION_DIR}).")
 endif()
 
+if(KODI_ADDONS_IN_TREE)
+  set(CPACK_DEB_COMPONENT_INSTALL ON)
+endif()
+
+if(CPACK_DEB_COMPONENT_INSTALL)
+  set(CPACK_PACKAGE_NAME ${APP_NAME_LC})
+  set(CPACK_PACKAGE_VERSION "${APP_VERSION_MAJOR}.${APP_VERSION_MINOR}")
+  set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Kodi binary add-ons")
+  set(CPACK_PACKAGE_CONTACT "Kodi (https://kodi.tv)")
+
+  if(NOT CPACK_DEBIAN_PACKAGE_ARCHITECTURE)
+    include("${CORE_SOURCE_DIR}/cmake/cpack/DebianArchitecture.cmake")
+    core_debian_architecture(CPACK_DEBIAN_PACKAGE_ARCHITECTURE)
+    if(NOT CPACK_DEBIAN_PACKAGE_ARCHITECTURE)
+      message(FATAL_ERROR "Can't determine the Debian architecture for ${CMAKE_SYSTEM_PROCESSOR}.")
+    endif()
+  endif()
+  set(CPACK_SYSTEM_NAME "${CPACK_DEBIAN_PACKAGE_ARCHITECTURE}")
+
+  foreach(_addon IN LISTS ALL_ADDONS_BUILDING)
+    install(DIRECTORY "${ADDON_INSTALL_DIR}/lib/kodi/addons/${_addon}/"
+            DESTINATION "lib/kodi/addons/${_addon}"
+            COMPONENT "${_addon}")
+    install(DIRECTORY "${ADDON_INSTALL_DIR}/share/kodi/addons/${_addon}/"
+            DESTINATION "share/kodi/addons/${_addon}"
+            COMPONENT "${_addon}")
+    string(TOUPPER "${_addon}" _addon_component)
+    set(CPACK_COMPONENT_${_addon_component}_DESCRIPTION "Kodi binary add-on ${_addon}")
+  endforeach()
+  set(CPACK_COMPONENTS_ALL ${ALL_ADDONS_BUILDING})
+endif()
+
+if(KODI_ADDONS_IN_TREE)
+  add_custom_target(binary-addons-deb
+    COMMAND ${CMAKE_CPACK_COMMAND} --config "${PROJECT_BINARY_DIR}/CPackConfig.cmake"
+            -G DEB -B "${PROJECT_BINARY_DIR}/packages"
+    COMMAND ${CMAKE_COMMAND}
+            "-DADDON_PACKAGE_DIR=${PROJECT_BINARY_DIR}/packages"
+            "-DDESTINATION_DIR=${CMAKE_BINARY_DIR}/packages"
+            -P "${CORE_SOURCE_DIR}/cmake/cpack/CopyAddonPackages.cmake"
+    DEPENDS ${ALL_ADDONS_BUILDING} ${APP_NAME_LC}
+    COMMENT "Packaging binary addons as .deb"
+    VERBATIM)
+
+  set(CPACK_OUTPUT_CONFIG_FILE "${PROJECT_BINARY_DIR}/CPackConfig.cmake")
+  set(CPACK_SOURCE_OUTPUT_CONFIG_FILE "${PROJECT_BINARY_DIR}/CPackSourceConfig.cmake")
+  set(CPACK_INSTALL_CMAKE_PROJECTS "${PROJECT_BINARY_DIR};${PROJECT_NAME};ALL;/")
+  set(CPACK_INSTALLED_DIRECTORIES "")
+  set(CPACK_INSTALL_SCRIPTS "")
+  set(CPACK_GENERATOR DEB)
+  set(CPACK_DEBIAN_PACKAGE_VERSION "${CPACK_PACKAGE_VERSION}")
+  set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_CONTACT}")
+  set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${CPACK_SYSTEM_NAME}")
+  set(CPACK_TOPLEVEL_TAG "${CPACK_SYSTEM_NAME}")
+  set(CPACK_SET_DESTDIR OFF)
+  set(CPack_CMake_INCLUDED FALSE)
+endif()
+
 # add custom target "supported_addons" that returns all addons that are supported on this platform
 string(REPLACE ";" " " ALL_ADDONS_BUILDING "${ALL_ADDONS_BUILDING}")
 add_custom_target(supported_addons COMMAND ${CMAKE_COMMAND} -E echo "ALL_ADDONS_BUILDING: ${ALL_ADDONS_BUILDING}" VERBATIM)
 add_custom_target(need-sudo COMMAND ${CMAKE_COMMAND} -E echo ${NEED_SUDO} VERBATIM)
+
+include(CPack)
